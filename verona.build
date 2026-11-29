@@ -1,9 +1,8 @@
 (static-library
   foundation
-  (version "0.1.0")
   (root foundation)
   (module-path "src")
-  (module-path "../base/src")
+  (library base (link static))
   (optimize 2))
 
 (executable
@@ -11,8 +10,8 @@
   (root suite)
   (module-path "src")
   (module-path "tests")
-  (module-path "../base/src")
-  (module-path "../testing/src")
+  (library base (link static))
+  (library testing (link static))
   (optimize 2))
 
 (executable
@@ -20,6 +19,6 @@
   (root example)
   (module-path "src")
   (module-path "tests")
-  (module-path "../base/src")
-  (module-path "../testing/src")
+  (library base (link static))
+  (library testing (link static))
   (optimize 2))
