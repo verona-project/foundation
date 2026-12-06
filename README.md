@@ -133,6 +133,12 @@ their signature states another result type.
 - `empty(backend)`: creates an empty string.
 - `validate(view)`: returns `(tuple valid scalar-count)` without allocating.
 - `from-utf8(owner, view)`: validates and replaces an empty owner.
+- `from-c-string(owner, pointer)`: copies and validates a NUL-terminated UTF-8 C string.
+- `to-c-string(string, data-owner)`: replaces an initialized
+  `data:empty(backend)` owner with an owned, NUL-terminated copy; rejects
+  embedded NUL bytes. Pass `data:bytes(owner)` to
+  C APIs while the owner remains alive and unchanged. Replacement is atomic;
+  allocation failure leaves the previous data intact.
 - `bytes(string)`, `byte-length(string)`, and `scalar-length(string)`: inspect
   the borrowed UTF-8 bytes and their byte/scalar lengths.
 - `equal(left, right)`: exact UTF-8-byte equality.

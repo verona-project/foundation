@@ -9,9 +9,7 @@
 
 (base:function validate-count ((p (pointer u8)) (length u64) (count u64)) testing:result
   (testing:check
-    (match (string:validate (data:view p length))
-      ((tuple true actual) (== actual count))
-      (_ false))))
+    (match (string:validate (data:view p length)) ((tuple true actual) (== actual count)) (_ false))))
 
 (base:function reject ((p (pointer u8)) (length u64)) testing:result
   (testing:check (match (string:validate (data:view p length)) ((tuple false _) true) (_ false))))
@@ -334,6 +332,53 @@
            (testing:check (== (string:scalar-length text) 8)))))
       (do (string:destroy (& text)) observed))))
 
+(testing:test from-c-string-copies-terminated-utf8
+  (let
+    ((text string:string (string:empty (support:backend)))
+     (input (array u8 7) (array-of 86 101 114 111 110 97 0))
+     (bad (array u8 2) (array-of 255 0)))
+    (let
+      ((observed
+         testing:result
+         (testing:checks
+           (testing:check
+             (match (string:from-c-string (& text) (& (index input 0))) ((ok) true) (_ false)))
+           (testing:check (data:equal (string:bytes text) (data:view "Verona" 6)))
+           (testing:check
+             (match (string:from-c-string (& text) (& (index bad 0)))
+               ((invalid-input) true)
+               (_ false)))
+           (testing:check (data:equal (string:bytes text) (data:view "Verona" 6)))
+           (do
+             (store (deref (& (index input 0))) 120)
+             (testing:check (data:equal (string:bytes text) (data:view "Verona" 6)))))))
+      (do (string:destroy (& text)) observed))))
+
+(testing:test c-string-conversion-adds-terminator-and-rejects-embedded-nul
+  (let
+    ((text string:string (string:empty (support:backend)))
+     (output data:data (data:empty (support:backend)))
+     (input (array u8 3) (array-of 65 0 66)))
+    (let
+      ((observed
+         testing:result
+         (testing:checks
+           (testing:check
+             (match (string:from-utf8 (& text) (data:view "Verona" 6)) ((ok) true) (_ false)))
+           (testing:check (match (string:to-c-string text (& output)) ((ok) true) (_ false)))
+           (testing:check (== (data:length output) 7))
+           (testing:check (data:equal (data:view (data:bytes output) 6) (data:view "Verona" 6)))
+           (testing:check (== (deref (pointer-offset (data:bytes output) 6)) 0))
+           (testing:check
+             (match (string:from-utf8 (& text) (data:view (& (index input 0)) 3))
+               ((ok) true)
+               (_ false)))
+           (testing:check
+             (match (string:to-c-string text (& output)) ((invalid-input) true) (_ false)))
+           (testing:check (== (data:length output) 7))
+           (testing:check (data:equal (data:view (data:bytes output) 6) (data:view "Verona" 6))))))
+      (do (string:destroy (& text)) (data:destroy (& output)) observed))))
+
 (testing:test allocation-failure-preserves-original
   (let ((text string:string (string:empty (support:backend))))
     (let
@@ -653,6 +698,8 @@
   substring-rejects-overflow-count
   byte-length-differs-from-scalar-length
   invalid-replacement-preserves-original
+  from-c-string-copies-terminated-utf8
+  c-string-conversion-adds-terminator-and-rejects-embedded-nul
   allocation-failure-preserves-original
   copy-is-independent
   find-first-match

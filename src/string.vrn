@@ -1,5 +1,6 @@
 (import base)
 (import allocator :as a)
+(import array :as ar)
 (import data :as d)
 (import error :as e)
 
@@ -63,8 +64,7 @@
                                           (false 0)
                                           (true
                                             (match (== first 240)
-                                              (true
-                                                (match (>= (byte p 1) 144) (true 4) (false 0)))
+                                              (true (match (>= (byte p 1) 144) (true 4) (false 0)))
                                               (false
                                                 (match (== first 244)
                                                   (true
@@ -84,8 +84,7 @@
 (base:function split-boundary ((p (pointer u8)) (i u64) (remaining u64)) u64
   (match (== remaining 0)
     (true i)
-    (false
-      (match (continuation p i) (false i) (true (split-boundary p (+ i 1) (- remaining 1)))))))
+    (false (match (continuation p i) (false i) (true (split-boundary p (+ i 1) (- remaining 1)))))))
 
 (base:function validate-at ((p (pointer u8)) (remaining u64) (count u64)) (tuple bool u64)
   (match (<= remaining 128)
@@ -113,6 +112,44 @@
        (match (d:assign-bytes (& storage) source)
          ((ok) (do (store (deref owner) (string storage count)) (e:success)))
          (reason reason))))))
+
+;; Count bytes in a borrowed NUL-terminated C string.
+(base:function c-string-length ((source (pointer u8)) (length u64)) u64
+  (match (== (deref (pointer-offset source length)) 0)
+    (true length)
+    (false (c-string-length source (+ length 1)))))
+
+;; Copy and validate a borrowed C string into OWNER.
+(base:function from-c-string ((owner (pointer string)) (source (pointer u8))) e:status
+  (match (base:is-null source)
+    (true (e:invalid))
+    (false (from-utf8 owner (d:view source (c-string-length source 0))))))
+
+(base:function contains-nul ((source d:view) (index u64)) bool
+  (match (== index (field source length))
+    (true false)
+    (false
+      (match (== (deref (pointer-offset (field source bytes) index)) 0)
+        (true true)
+        (false (contains-nul source (+ index 1)))))))
+
+;; Replace OWNER with a NUL-terminated copy of VALUE. Embedded NUL bytes are
+;; rejected because they would truncate the value at a C API boundary.
+(base:function to-c-string ((value string) (owner (pointer d:data))) e:status
+  (let ((source d:view (bytes value)))
+    (match (contains-nul source 0)
+      (true (e:invalid))
+      (false
+        (let
+          ((old d:data (deref owner))
+           (layout ar:layout (tuple-get (deref owner) 3))
+           (temporary d:data (d:empty (field layout allocator))))
+          (match (d:assign-bytes (& temporary) source)
+            ((ok)
+             (match (d:append (& temporary) 0)
+               ((ok) (do (store (deref owner) temporary) (d:destroy (& old)) (e:success)))
+               (reason (do (d:destroy (& temporary)) reason))))
+            (reason (do (d:destroy (& temporary)) reason))))))))
 
 (base:function bytes ((value string)) d:view
   (d:borrow (field value storage)))
@@ -193,9 +230,7 @@
               (pointer-offset (d:bytes storage) (byte-length left))
               (field (bytes right) bytes)
               (byte-length right))
-            (store
-              (deref owner)
-              (string storage (+ (scalar-length left) (scalar-length right))))
+            (store (deref owner) (string storage (+ (scalar-length left) (scalar-length right))))
             (e:success)))
          (reason reason))))))
 
@@ -209,6 +244,8 @@
   empty
   validate
   from-utf8
+  from-c-string
+  to-c-string
   bytes
   byte-length
   scalar-length

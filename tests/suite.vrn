@@ -21,9 +21,7 @@
 
 (base:function text-length ((text (pointer u8)) (length u64)) u64
   (let ((value u64 (base:convert (deref text))))
-    (match (== value 0)
-      (true length)
-      (false (text-length (pointer-offset text 1) (+ length 1))))))
+    (match (== value 0) (true length) (false (text-length (pointer-offset text 1) (+ length 1))))))
 
 (base:external-function strncmp "strncmp" ((pointer u8) (pointer u8) u64) i32)
 
@@ -42,8 +40,7 @@
 (base:function print-count ((value u64)) unit
   (do
     (match (>= value 10) (true (print-count (/ value 10))) (false unit))
-    (let ((offset u64 48)
-          (digit i32 (base:convert (+ offset (- value (* (/ value 10) 10))))))
+    (let ((offset u64 48) (digit i32 (base:convert (+ offset (- value (* (/ value 10) 10))))))
       (do (putchar digit) unit))))
 
 (base:function matches ((name (pointer u8))) bool
@@ -557,6 +554,12 @@
          (run-case
            "string/invalid-replacement-preserves-original"
            string:invalid-replacement-preserves-original)
+         (run-case
+           "string/from-c-string-copies-terminated-utf8"
+           string:from-c-string-copies-terminated-utf8)
+         (run-case
+           "string/c-string-conversion-adds-terminator-and-rejects-embedded-nul"
+           string:c-string-conversion-adds-terminator-and-rejects-embedded-nul)
          (run-case
            "string/allocation-failure-preserves-original"
            string:allocation-failure-preserves-original)
