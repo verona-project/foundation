@@ -12,7 +12,7 @@
   (base:maxBound))
 
 (base:function equal ((left u64) (right u64)) bool
-  (= left right))
+  (== left right))
 
 (base:function identity-hash ((key u64)) u64
   key)
@@ -22,7 +22,7 @@
 (dictionary:define spread u64 u64 identity-hash equal 32 8)
 
 (base:function populate ((owner (pointer map-table)) (i u64) (count u64)) testing:result
-  (match (= i count)
+  (match (== i count)
     (true (testing:empty))
     (false
       (match (map-insert owner i (+ (* i 17) 3))
@@ -30,17 +30,17 @@
         (_ (testing:fail))))))
 
 (base:function verify ((table map-table) (i u64) (count u64)) testing:result
-  (match (= i count)
+  (match (== i count)
     (true (testing:empty))
     (false
       (let ((out u64 0))
         (testing:checks
           (testing:check (map-get table i (& out)))
-          (testing:check (= out (+ (* i 17) 3)))
+          (testing:check (== out (+ (* i 17) 3)))
           (verify table (+ i 1) count))))))
 
 (base:function update-all ((owner (pointer map-table)) (i u64) (count u64)) testing:result
-  (match (= i count)
+  (match (== i count)
     (true (testing:empty))
     (false
       (match (map-insert owner i (+ (* i 17) 3))
@@ -48,34 +48,34 @@
         (_ (testing:fail))))))
 
 (base:function check-model ((table map-table) (model (pointer u64)) (key u64)) testing:result
-  (match (= key 64)
+  (match (== key 64)
     (true (testing:empty))
     (false
       (let ((expected u64 (deref (pointer-offset model key))) (out u64 777777))
         (testing:checks
-          (match (= expected 0)
+          (match (== expected 0)
             (true
               (testing:checks
                 (testing:check (match (map-get table key (& out)) (false true) (true false)))
-                (testing:check (= out 777777))))
+                (testing:check (== out 777777))))
             (false
               (testing:checks
                 (testing:check (map-get table key (& out)))
-                (testing:check (= out expected)))))
+                (testing:check (== out expected)))))
           (check-model table model (+ key 1)))))))
 
 (base:function count-model ((model (pointer u64)) (key u64) (count u64)) u64
-  (match (= key 64)
+  (match (== key 64)
     (true count)
     (false
-      (let ((occupied u64 (match (= (deref (pointer-offset model key)) 0) (true 0) (false 1))))
+      (let ((occupied u64 (match (== (deref (pointer-offset model key)) 0) (true 0) (false 1))))
         (count-model model (+ key 1) (+ count occupied))))))
 
 ; Direct-indexed oracle is independent of hashing, probing, rehashing and tombstones.
 (base:function mixed-operations
   ((owner (pointer map-table)) (model (pointer u64)) (step u64) (seed u64) (acc testing:result))
   testing:result
-  (match (= step 4096)
+  (match (== step 4096)
     (true acc)
     (false
       (let
@@ -84,12 +84,12 @@
          (action u64 (support:remainder (/ next 64) 3))
          (operation
            testing:result
-           (match (= action 0)
+           (match (== action 0)
              (true
                (let
                  ((was-present
                     bool
-                    (match (= (deref (pointer-offset model key)) 0) (true false) (false true))))
+                    (match (== (deref (pointer-offset model key)) 0) (true false) (false true))))
                  (testing:checks
                    (testing:check (base-equal (map-remove owner key) was-present))
                    (do (store (deref (pointer-offset model key)) 0) (testing:pass)))))
@@ -107,13 +107,13 @@
             acc
             operation
             (check-model (deref owner) model 0)
-            (testing:check (= (map-count (deref owner)) (count-model model 0 0)))))))))
+            (testing:check (== (map-count (deref owner)) (count-model model 0 0)))))))))
 
 (base:function base-equal (for (t) ((base:equality t))) ((x t) (y t)) bool
-  (= x y))
+  (== x y))
 
 (base:function tombstones ((owner (pointer spread-table)) (i u64)) testing:result
-  (match (= i 8)
+  (match (== i 8)
     (true (testing:empty))
     (false
       (match (spread-insert owner i i)
@@ -129,7 +129,7 @@
 (base:variable visit-errors u64 0)
 
 (base:function reset-seen ((i u64)) unit
-  (match (= i 512)
+  (match (== i 512)
     (true unit)
     (false (do (store (deref (seen-at i)) 0) (reset-seen (+ i 1))))))
 
@@ -139,14 +139,14 @@
     (true
       (do
         (store (deref (seen-at key)) (+ (deref (seen-at key)) 1))
-        (match (= value (+ (* key 17) 3))
+        (match (== value (+ (* key 17) 3))
           (true unit)
           (false (do (assign visit-errors (+ visit-errors 1)) unit)))))))
 
 (base:function verify-seen ((i u64)) testing:result
-  (match (= i 512)
+  (match (== i 512)
     (true (testing:empty))
-    (false (testing:checks (testing:check (= (deref (seen-at i)) 1)) (verify-seen (+ i 1))))))
+    (false (testing:checks (testing:check (== (deref (seen-at i)) 1)) (verify-seen (+ i 1))))))
 
 (testing:test empty-has-no-entries-or-allocation
   (let ((table map-table (map-empty (support:backend))) (out u64 999))
@@ -154,11 +154,11 @@
       ((observed
          testing:result
          (testing:checks
-           (testing:check (= (map-count table) 0))
-           (testing:check (= (map-capacity table) 0))
+           (testing:check (== (map-count table) 0))
+           (testing:check (== (map-capacity table) 0))
            (testing:check (match (map-contains table 0) (true false) (false true)))
            (testing:check (match (map-remove (& table) 0) (true false) (false true)))
-           (testing:check (= (support:attempts) 0)))))
+           (testing:check (== (support:attempts) 0)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test absent-get-does-not-change-output
@@ -168,7 +168,7 @@
          testing:result
          (testing:checks
            (testing:check (match (map-get table 42 (& out)) (true false) (false true)))
-           (testing:check (= out 999)))))
+           (testing:check (== out 999)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test single-entry-get-and-remove
@@ -179,10 +179,10 @@
          (testing:checks
            (testing:check (match (map-insert (& table) 42 73) ((ok) true) (_ false)))
            (testing:check (map-get table 42 (& out)))
-           (testing:check (= out 73))
+           (testing:check (== out 73))
            (testing:check (map-remove (& table) 42))
            (testing:check (match (map-contains table 42) (true false) (false true)))
-           (testing:check (= (map-count table) 0)))))
+           (testing:check (== (map-count table) 0)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test duplicate-update-does-not-increase-count
@@ -193,9 +193,9 @@
          (testing:checks
            (testing:check (match (map-insert (& table) 42 1) ((ok) true) (_ false)))
            (testing:check (match (map-insert (& table) 42 2) ((ok) true) (_ false)))
-           (testing:check (= (map-count table) 1))
+           (testing:check (== (map-count table) 1))
            (testing:check (map-get table 42 (& out)))
-           (testing:check (= out 2)))))
+           (testing:check (== out 2)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test hundreds-of-collisions-survive-multiple-rehashes
@@ -206,7 +206,7 @@
          (testing:checks
            (populate (& table) 0 512)
            (verify table 0 512)
-           (testing:check (= (map-count table) 512)))))
+           (testing:check (== (map-count table) 512)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test update-at-growth-threshold-needs-no-allocation
@@ -219,10 +219,10 @@
            (do
              (support:limit 0)
              (testing:check (match (map-insert (& table) 2 1234) ((ok) true) (_ false))))
-           (testing:check (= (map-count table) 4))
+           (testing:check (== (map-count table) 4))
            (testing:check (map-get table 2 (& out)))
-           (testing:check (= out 1234))
-           (testing:check (= (support:attempts) 1)))))
+           (testing:check (== out 1234))
+           (testing:check (== (support:attempts) 1)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test remove-collision-chain-head
@@ -237,7 +237,7 @@
            (testing:check (map-get table 1 (& out)))
            (testing:check (map-get table 2 (& out)))
            (testing:check (map-get table 3 (& out)))
-           (testing:check (= (map-count table) 3)))))
+           (testing:check (== (map-count table) 3)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test remove-collision-chain-middle
@@ -252,7 +252,7 @@
            (testing:check (map-get table 0 (& out)))
            (testing:check (map-get table 1 (& out)))
            (testing:check (map-get table 3 (& out)))
-           (testing:check (= (map-count table) 3)))))
+           (testing:check (== (map-count table) 3)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test remove-collision-chain-tail
@@ -267,7 +267,7 @@
            (testing:check (map-get table 0 (& out)))
            (testing:check (map-get table 1 (& out)))
            (testing:check (map-get table 2 (& out)))
-           (testing:check (= (map-count table) 3)))))
+           (testing:check (== (map-count table) 3)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test duplicate-beyond-tombstone-is-updated-not-inserted
@@ -279,9 +279,9 @@
            (populate (& table) 0 4)
            (testing:check (map-remove (& table) 0))
            (testing:check (match (map-insert (& table) 3 9999) ((ok) true) (_ false)))
-           (testing:check (= (map-count table) 3))
+           (testing:check (== (map-count table) 3))
            (testing:check (map-get table 3 (& out)))
-           (testing:check (= out 9999)))))
+           (testing:check (== out 9999)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test reinsertion-reuses-tombstones
@@ -295,9 +295,9 @@
            (do
              (support:limit 0)
              (testing:check (match (map-insert (& table) 10 55) ((ok) true) (_ false))))
-           (testing:check (= (map-count table) 4))
+           (testing:check (== (map-count table) 4))
            (testing:check (map-get table 10 (& out)))
-           (testing:check (= out 55)))))
+           (testing:check (== out 55)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test all-tombstones-lookup-terminates-and-can-reinsert
@@ -308,12 +308,12 @@
          (testing:checks
            (tombstones (& table) 0)
            (testing:check (match (spread-get table 99 (& out)) (true false) (false true)))
-           (testing:check (= out 999))
+           (testing:check (== out 999))
            (do
              (support:limit 0)
              (testing:check (match (spread-insert (& table) 99 42) ((ok) true) (_ false))))
            (testing:check (spread-get table 99 (& out)))
-           (testing:check (= out 42)))))
+           (testing:check (== out 42)))))
       (do (spread-destroy (& table)) observed))))
 
 (testing:test clear-removes-entries-and-reuses-allocation
@@ -323,7 +323,7 @@
          testing:result
          (testing:checks
            (populate (& table) 0 512)
-           (do (map-clear (& table)) (testing:check (= (map-count table) 0)))
+           (do (map-clear (& table)) (testing:check (== (map-count table) 0)))
            (testing:check (match (map-contains table 100) (true false) (false true)))
            (do (support:limit 0) (populate (& table) 0 512))
            (verify table 0 512))))
@@ -858,7 +858,7 @@
                (reset-seen 0)
                (map-visit table visit)
                (verify-seen 0)))
-           (testing:check (= visit-errors 0)))))
+           (testing:check (== visit-errors 0)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test initial-allocation-failure-leaves-empty-table
@@ -871,8 +871,8 @@
              (support:limit 0)
              (testing:check
                (match (map-insert (& table) 1 2) ((allocation-error reason) true) (_ false))))
-           (testing:check (= (map-count table) 0))
-           (testing:check (= (map-capacity table) 0)))))
+           (testing:check (== (map-count table) 0))
+           (testing:check (== (map-capacity table) 0)))))
       (do (map-destroy (& table)) observed))))
 
 (testing:test failed-rehash-preserves-every-key-and-value
@@ -887,8 +887,8 @@
              (testing:check
                (match (map-insert (& table) 4 71) ((allocation-error reason) true) (_ false))))
            (verify table 0 4)
-           (testing:check (= (map-count table) 4))
-           (testing:check (= (map-capacity table) 8))
+           (testing:check (== (map-count table) 4))
+           (testing:check (== (map-capacity table) 8))
            (testing:check (match (map-contains table 4) (true false) (false true)))
            (do
              (support:limit 1)
@@ -982,7 +982,7 @@
            (do
              (map-destroy (& table))
              (map-destroy (& table))
-             (testing:check (= (support:outstanding) 0)))
+             (testing:check (== (support:outstanding) 0)))
            (populate (& table) 0 64)
            (verify table 0 64))))
       (do (map-destroy (& table)) observed))))

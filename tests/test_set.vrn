@@ -12,18 +12,18 @@
   (base:maxBound))
 
 (base:function equal ((left u64) (right u64)) bool
-  (= left right))
+  (== left right))
 
 (set:define values u64 hash equal 32 8)
 
 (base:function populate ((owner (pointer values-table)) (i u64) (count u64)) testing:result
-  (match (= i count)
+  (match (== i count)
     (true (testing:empty))
     (false
       (match (values-add owner i) ((ok) (populate owner (+ i 1) count)) (_ (testing:fail))))))
 
 (base:function check-members ((table values-table) (i u64) (count u64)) testing:result
-  (match (= i count)
+  (match (== i count)
     (true (testing:empty))
     (false
       (testing:checks
@@ -32,7 +32,7 @@
 
 (base:function remove-all ((owner (pointer values-table)) (i u64) (count u64) (acc testing:result))
   testing:result
-  (match (= i count)
+  (match (== i count)
     (true acc)
     (false
       (remove-all
@@ -45,12 +45,12 @@
           (testing:check (match (values-contains (deref owner) i) (true false) (false true))))))))
 
 (base:function model-check ((table values-table) (model (pointer u64)) (i u64)) testing:result
-  (match (= i 64)
+  (match (== i 64)
     (true (testing:empty))
     (false
       (testing:checks
         (testing:check
-          (match (= (deref (pointer-offset model i)) 0)
+          (match (== (deref (pointer-offset model i)) 0)
             (true (match (values-contains table i) (true false) (false true)))
             (false (values-contains table i))))
         (model-check table model (+ i 1))))))
@@ -58,7 +58,7 @@
 (base:function mixed
   ((owner (pointer values-table)) (model (pointer u64)) (step u64) (seed u64) (acc testing:result))
   testing:result
-  (match (= step 2048)
+  (match (== step 2048)
     (true acc)
     (false
       (let
@@ -67,7 +67,7 @@
          (action u64 (support:remainder (/ next 64) 2))
          (result
            testing:result
-           (match (= action 0)
+           (match (== action 0)
              (true
                (do
                  (values-remove owner key)
@@ -92,7 +92,7 @@
 (base:variable visit-errors u64 0)
 
 (base:function reset-seen ((i u64)) unit
-  (match (= i 64)
+  (match (== i 64)
     (true unit)
     (false (do (store (deref (seen-at i)) 0) (reset-seen (+ i 1))))))
 
@@ -104,9 +104,9 @@
       (false (do (assign visit-errors (+ visit-errors 1)) unit)))))
 
 (base:function verify-seen ((i u64)) testing:result
-  (match (= i 64)
+  (match (== i 64)
     (true (testing:empty))
-    (false (testing:checks (testing:check (= (deref (seen-at i)) 1)) (verify-seen (+ i 1))))))
+    (false (testing:checks (testing:check (== (deref (seen-at i)) 1)) (verify-seen (+ i 1))))))
 
 (testing:test empty-membership-and-removal
   (let ((items values-table (values-empty (support:backend))))
@@ -114,10 +114,10 @@
       ((observed
          testing:result
          (testing:checks
-           (testing:check (= (values-count items) 0))
+           (testing:check (== (values-count items) 0))
            (testing:check (match (values-contains items 0) (true false) (false true)))
            (testing:check (match (values-remove (& items) 0) (true false) (false true)))
-           (testing:check (= (support:attempts) 0)))))
+           (testing:check (== (support:attempts) 0)))))
       (do (values-destroy (& items)) observed))))
 
 (testing:test duplicate-add-does-not-grow-count
@@ -128,7 +128,7 @@
          (testing:checks
            (testing:check (match (values-add (& items) 42) ((ok) true) (_ false)))
            (testing:check (match (values-add (& items) 42) ((ok) true) (_ false)))
-           (testing:check (= (values-count items) 1)))))
+           (testing:check (== (values-count items) 1)))))
       (do (values-destroy (& items)) observed))))
 
 (testing:test hundreds-of-colliding-values-survive-growth
@@ -139,7 +139,7 @@
          (testing:checks
            (populate (& items) 0 512)
            (check-members items 0 512)
-           (testing:check (= (values-count items) 512)))))
+           (testing:check (== (values-count items) 512)))))
       (do (values-destroy (& items)) observed))))
 
 (testing:test remove-all-colliding-values
@@ -150,7 +150,7 @@
          (testing:checks
            (populate (& items) 0 512)
            (remove-all (& items) 0 512 (testing:empty))
-           (testing:check (= (values-count items) 0)))))
+           (testing:check (== (values-count items) 0)))))
       (do (values-destroy (& items)) observed))))
 
 (testing:test duplicate-after-tombstone-does-not-add-entry
@@ -162,7 +162,7 @@
            (populate (& items) 0 4)
            (testing:check (values-remove (& items) 0))
            (testing:check (match (values-add (& items) 3) ((ok) true) (_ false)))
-           (testing:check (= (values-count items) 3)))))
+           (testing:check (== (values-count items) 3)))))
       (do (values-destroy (& items)) observed))))
 
 (testing:test reinsert-removed-value
@@ -174,7 +174,7 @@
            (testing:check (match (values-add (& items) 42) ((ok) true) (_ false)))
            (testing:check (values-remove (& items) 42))
            (testing:check (match (values-add (& items) 42) ((ok) true) (_ false)))
-           (testing:check (= (values-count items) 1))
+           (testing:check (== (values-count items) 1))
            (testing:check (values-contains items 42)))))
       (do (values-destroy (& items)) observed))))
 
@@ -185,7 +185,7 @@
          testing:result
          (testing:checks
            (populate (& items) 0 512)
-           (do (values-clear (& items)) (testing:check (= (values-count items) 0)))
+           (do (values-clear (& items)) (testing:check (== (values-count items) 0)))
            (do (support:limit 0) (populate (& items) 0 512))
            (check-members items 0 512))))
       (do (values-destroy (& items)) observed))))
@@ -271,7 +271,7 @@
                (assign visit-errors 0)
                (values-visit items visit)
                (verify-seen 0)))
-           (testing:check (= visit-errors 0)))))
+           (testing:check (== visit-errors 0)))))
       (do (values-destroy (& items)) observed))))
 
 (testing:test initial-allocation-failure
@@ -284,7 +284,7 @@
              (support:limit 0)
              (testing:check
                (match (values-add (& items) 1) ((allocation-error reason) true) (_ false))))
-           (testing:check (= (values-count items) 0)))))
+           (testing:check (== (values-count items) 0)))))
       (do (values-destroy (& items)) observed))))
 
 (testing:test failed-growth-preserves-membership
@@ -299,7 +299,7 @@
              (testing:check
                (match (values-add (& items) 4) ((allocation-error reason) true) (_ false))))
            (check-members items 0 4)
-           (testing:check (= (values-count items) 4))
+           (testing:check (== (values-count items) 4))
            (testing:check (match (values-contains items 4) (true false) (false true))))))
       (do (values-destroy (& items)) observed))))
 
@@ -386,7 +386,7 @@
            (testing:check (match (values-add (& items) (base:maxBound)) ((ok) true) (_ false)))
            (testing:check (values-contains items 0))
            (testing:check (values-contains items (base:maxBound)))
-           (testing:check (= (values-count items) 2)))))
+           (testing:check (== (values-count items) 2)))))
       (do (values-destroy (& items)) observed))))
 
 (export

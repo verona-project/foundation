@@ -12,7 +12,7 @@
 (base:function maximum-i64 () i64 (base:maxBound))
 
 (base:function roundtrips ((owner (pointer data:data)) (i u64) (acc testing:result)) testing:result
-  (match (= i 4096)
+  (match (== i 4096)
     (true acc)
     (false
       (let ((expected u64 (+ (* i 104729) 97)))
@@ -25,7 +25,7 @@
                acc
                (testing:check
                  (match (number:parse-u64 (data:borrow (deref owner)))
-                   ((value actual) (= actual expected))
+                   ((value actual) (== actual expected))
                    (_ false))))))
           (_ (testing:checks acc (testing:fail))))))))
 
@@ -34,28 +34,28 @@
 
 (testing:test parse-zero
   (testing:check
-    (match (number:parse-u64 (data:view "0" 1)) ((value actual) (= actual 0)) (_ false))))
+    (match (number:parse-u64 (data:view "0" 1)) ((value actual) (== actual 0)) (_ false))))
 
 (testing:test parse-leading-zeroes
   (testing:check
-    (match (number:parse-u64 (data:view "0000042" 7)) ((value actual) (= actual 42)) (_ false))))
+    (match (number:parse-u64 (data:view "0000042" 7)) ((value actual) (== actual 42)) (_ false))))
 
 (testing:test parse-maximum
   (testing:check
     (match (number:parse-u64 (data:view "18446744073709551615" 20))
-      ((value actual) (= actual (maximum-u64)))
+      ((value actual) (== actual (maximum-u64)))
       (_ false))))
 
 (testing:test parse-signed-maximum
   (testing:check
     (match (number:parse-u64 (data:view "9223372036854775807" 19))
-      ((value actual) (= actual (signed-maximum-as-u64)))
+      ((value actual) (== actual (signed-maximum-as-u64)))
       (_ false))))
 
 (testing:test parse-above-signed-maximum
   (testing:check
     (match (number:parse-u64 (data:view "9223372036854775808" 19))
-      ((value actual) (= actual (+ (signed-maximum-as-u64) 1)))
+      ((value actual) (== actual (+ (signed-maximum-as-u64) 1)))
       (_ false))))
 
 (testing:test parse-rejects-empty
@@ -98,15 +98,15 @@
       (match (number:parse-u64 (data:view (& (index input 0)) 3)) ((invalid) true) (_ false)))))
 
 (testing:test checked-conversion-0
-  (testing:check (match (number:to-i64 0) ((signed actual) (= actual 0)) (_ false))))
+  (testing:check (match (number:to-i64 0) ((signed actual) (== actual 0)) (_ false))))
 
 (testing:test checked-conversion-1
-  (testing:check (match (number:to-i64 1) ((signed actual) (= actual 1)) (_ false))))
+  (testing:check (match (number:to-i64 1) ((signed actual) (== actual 1)) (_ false))))
 
 (testing:test checked-conversion-signed-maximum
   (testing:check
     (match (number:to-i64 (signed-maximum-as-u64))
-      ((signed actual) (= actual (maximum-i64)))
+      ((signed actual) (== actual (maximum-i64)))
       (_ false))))
 
 (testing:test checked-conversion-above-signed-maximum
@@ -250,7 +250,7 @@
          testing:result
          (testing:checks
            (roundtrips (& out) 0 (testing:empty))
-           (testing:check (= (support:attempts) 1)))))
+           (testing:check (== (support:attempts) 1)))))
       (do (data:destroy (& out)) observed))))
 
 (export

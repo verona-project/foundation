@@ -10,14 +10,14 @@
 (base:function validate-count ((p (pointer u8)) (length u64) (count u64)) testing:result
   (testing:check
     (match (string:validate (data:view p length))
-      ((tuple true actual) (= actual count))
+      ((tuple true actual) (== actual count))
       (_ false))))
 
 (base:function reject ((p (pointer u8)) (length u64)) testing:result
   (testing:check (match (string:validate (data:view p length)) ((tuple false _) true) (_ false))))
 
 (base:function verify-substrings ((text string:string) (i u64) (acc testing:result)) testing:result
-  (match (= i 2048)
+  (match (== i 2048)
     (true acc)
     (false
       (verify-substrings
@@ -31,7 +31,7 @@
               (_ false))))))))
 
 (base:function fill-x ((p (pointer u8)) (count u64)) unit
-  (match (= count 0)
+  (match (== count 0)
     (true unit)
     (false (do (store (deref p) 120) (fill-x (pointer-offset p 1) (- count 1))))))
 
@@ -138,8 +138,8 @@
       ((observed
          testing:result
          (testing:checks
-           (testing:check (= (string:byte-length text) 0))
-           (testing:check (= (string:scalar-length text) 0)))))
+           (testing:check (== (string:byte-length text) 0))
+           (testing:check (== (string:scalar-length text) 0)))))
       (do (string:destroy (& text)) observed))))
 
 (testing:test substring-first
@@ -314,8 +314,8 @@
              (match (string:from-utf8 (& text) (data:view (& (index input 0)) 10))
                ((ok) true)
                (_ false)))
-           (testing:check (= (string:byte-length text) 10))
-           (testing:check (= (string:scalar-length text) 4)))))
+           (testing:check (== (string:byte-length text) 10))
+           (testing:check (== (string:scalar-length text) 4)))))
       (do (string:destroy (& text)) observed))))
 
 (testing:test invalid-replacement-preserves-original
@@ -331,7 +331,7 @@
                ((invalid-input) true)
                (_ false)))
            (testing:check (data:equal (string:bytes text) (data:view "original" 8)))
-           (testing:check (= (string:scalar-length text) 8)))))
+           (testing:check (== (string:scalar-length text) 8)))))
       (do (string:destroy (& text)) observed))))
 
 (testing:test allocation-failure-preserves-original
@@ -349,7 +349,7 @@
                  ((allocation-error reason) true)
                  (_ false))))
            (testing:check (data:equal (string:bytes text) (data:view "old" 3)))
-           (testing:check (= (string:scalar-length text) 3)))))
+           (testing:check (== (string:scalar-length text) 3)))))
       (do (string:destroy (& text)) observed))))
 
 (testing:test copy-is-independent
@@ -381,7 +381,7 @@
            (testing:check
              (match (string:from-utf8 (& needle) (data:view "ana" 3)) ((ok) true) (_ false)))
            (testing:check
-             (match (string:find text needle) ((tuple true index) (= index 1)) (_ false))))))
+             (match (string:find text needle) ((tuple true index) (== index 1)) (_ false))))))
       (do (string:destroy (& text)) (string:destroy (& needle)) observed))))
 
 (testing:test find-empty-needle
@@ -397,7 +397,7 @@
            (testing:check
              (match (string:from-utf8 (& needle) (data:view "" 0)) ((ok) true) (_ false)))
            (testing:check
-             (match (string:find text needle) ((tuple true index) (= index 0)) (_ false))))))
+             (match (string:find text needle) ((tuple true index) (== index 0)) (_ false))))))
       (do (string:destroy (& text)) (string:destroy (& needle)) observed))))
 
 (testing:test find-equal-string
@@ -413,7 +413,7 @@
            (testing:check
              (match (string:from-utf8 (& needle) (data:view "abc" 3)) ((ok) true) (_ false)))
            (testing:check
-             (match (string:find text needle) ((tuple true index) (= index 0)) (_ false))))))
+             (match (string:find text needle) ((tuple true index) (== index 0)) (_ false))))))
       (do (string:destroy (& text)) (string:destroy (& needle)) observed))))
 
 (testing:test find-at-end
@@ -429,7 +429,7 @@
            (testing:check
              (match (string:from-utf8 (& needle) (data:view "c" 1)) ((ok) true) (_ false)))
            (testing:check
-             (match (string:find text needle) ((tuple true index) (= index 2)) (_ false))))))
+             (match (string:find text needle) ((tuple true index) (== index 2)) (_ false))))))
       (do (string:destroy (& text)) (string:destroy (& needle)) observed))))
 
 (testing:test find-missing
@@ -496,7 +496,7 @@
                ((ok) true)
                (_ false)))
            (testing:check
-             (match (string:find text needle) ((tuple true index) (= index 3)) (_ false))))))
+             (match (string:find text needle) ((tuple true index) (== index 3)) (_ false))))))
       (do (string:destroy (& text)) (string:destroy (& needle)) observed))))
 
 (testing:test concatenation-preserves-unicode-bytes-and-lengths
@@ -513,8 +513,8 @@
                ((ok) true)
                (_ false)))
            (testing:check (match (string:concat text text (& joined)) ((ok) true) (_ false)))
-           (testing:check (= (string:scalar-length joined) 8))
-           (testing:check (= (string:byte-length joined) 20))
+           (testing:check (== (string:scalar-length joined) 8))
+           (testing:check (== (string:byte-length joined) 20))
            (testing:check
              (match (string:substring joined 4 4)
                ((tuple true view) (data:equal view (string:bytes text)))
@@ -559,10 +559,10 @@
       (do (data:destroy (& source)) (string:destroy (& text)) observed))))
 
 (base:function fill-emoji ((bytes (pointer u8)) (count u64)) unit
-  (match (= count 0)
+  (match (== count 0)
     (true unit)
     (false
-      (match (= count 1)
+      (match (== count 1)
         (true
           (do
             (store (deref bytes) 240)
@@ -592,13 +592,13 @@
 
 (testing:test large-unicode-validation-counts-scalars
   (testing:with-fixture (value data:data (large-unicode) release-unicode)
-    (testing:check (= (data:length value) 16385))
+    (testing:check (== (data:length value) 16385))
     (testing:check
-      (match (string:validate (data:borrow value)) ((tuple true count) (= count 4097)) (_ false)))))
+      (match (string:validate (data:borrow value)) ((tuple true count) (== count 4097)) (_ false)))))
 
 (testing:test large-unicode-validation-rejects-bad-tail
   (testing:with-fixture (value data:data (large-unicode) release-unicode)
-    (match (= (data:length value) 16385)
+    (match (== (data:length value) 16385)
       (false (testing:fail))
       (true
         (do

@@ -54,18 +54,18 @@
   (out-of-memory))
 
 (base:function free-slot ((i u64)) u64
-  (match (= i 256)
+  (match (== i 256)
     (true 256)
     (false (match (field (deref (record-at i)) active) (false i) (true (free-slot (+ i 1)))))))
 
 (base:function find-slot ((p (pointer u8)) (i u64)) u64
-  (match (= i 256)
+  (match (== i 256)
     (true 256)
     (false
       (match (field (deref (record-at i)) active)
         (false (find-slot p (+ i 1)))
         (true
-          (match (= p (field (deref (record-at i)) bytes))
+          (match (== p (field (deref (record-at i)) bytes))
             (true i)
             (false (find-slot p (+ i 1)))))))))
 
@@ -74,7 +74,7 @@
     (assign calls (+ calls 1))
     (assign requested-size size)
     (assign requested-alignment alignment)
-    (match (= budget 0)
+    (match (== budget 0)
       (true (a:failure (oom)))
       (false
         (do
@@ -83,7 +83,7 @@
             ((failed reason) (a:failure reason))
             ((allocated p)
              (let ((i u64 (free-slot 0)))
-               (match (= i 256)
+               (match (== i 256)
                  (true
                    (do
                      (assign mistakes (+ mistakes 1))
@@ -97,15 +97,15 @@
 
 (base:function release ((context (pointer void)) (p (pointer u8)) (size u64) (alignment u64)) unit
   (let ((i u64 (find-slot p 0)))
-    (match (= i 256)
+    (match (== i 256)
       (true (do (assign mistakes (+ mistakes 1)) unit))
       (false
         (let ((record allocation (deref (record-at i))))
           (do
-            (match (= size (field record size))
+            (match (== size (field record size))
               (true unit)
               (false (do (assign mistakes (+ mistakes 1)) unit)))
-            (match (= alignment (field record alignment))
+            (match (== alignment (field record alignment))
               (true unit)
               (false (do (assign mistakes (+ mistakes 1)) unit)))
             (store (deref (record-at i)) (allocation p size alignment false))
@@ -118,7 +118,7 @@
 
 ; Every named test starts with fresh instrumentation and ends with zero live owners.
 (base:function start () testing:result
-  (let ((clean testing:result (testing:check (= live 0))))
+  (let ((clean testing:result (testing:check (== live 0))))
     (do
       (assign budget (base:maxBound))
       (assign calls 0)
@@ -129,7 +129,7 @@
       clean)))
 
 (base:function finish () testing:result
-  (testing:checks (testing:check (= live 0)) (testing:check (= mistakes 0))))
+  (testing:checks (testing:check (== live 0)) (testing:check (== mistakes 0))))
 
 (base:function remainder ((x u64) (divisor u64)) u64
   (- x (* (/ x divisor) divisor)))
@@ -138,18 +138,18 @@
   (base:convert (remainder (+ (* i 17) 3) 251)))
 
 (base:function fill ((p (pointer u8)) (count u64) (i u64)) unit
-  (match (= i count)
+  (match (== i count)
     (true unit)
     (false (do (store (deref (pointer-offset p i)) (pattern i)) (fill p count (+ i 1))))))
 
 (base:function verify ((p (pointer u8)) (count u64) (i u64)) testing:result
-  (match (= i count)
+  (match (== i count)
     (true (testing:empty))
     (false
       (let
         ((actual u64 (base:convert (deref (pointer-offset p i))))
          (expected u64 (base:convert (pattern i))))
-        (testing:checks (testing:check (= actual expected)) (verify p count (+ i 1)))))))
+        (testing:checks (testing:check (== actual expected)) (verify p count (+ i 1)))))))
 
 (base:function status-ok ((value error:status)) testing:result
   (testing:check (match value ((ok) true) (_ false))))

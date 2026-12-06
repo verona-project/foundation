@@ -15,7 +15,7 @@
          (do (allocator:deallocate (support:backend) p size alignment) result))))))
 
 (base:function cycle ((i u64) (acc testing:result)) testing:result
-  (match (= i 512)
+  (match (== i 512)
     (true acc)
     (false
       (cycle (+ i 1) (testing:checks acc (exercise (support:remainder (* i 73) 2049) 64))))))
@@ -52,8 +52,8 @@
 
 (testing:test many-native-allocation-free-cycles
   (cycle 0 (testing:empty))
-  (testing:check (= (support:attempts) 512))
-  (testing:check (= (support:released) 512)))
+  (testing:check (== (support:attempts) 512))
+  (testing:check (== (support:released) 512)))
 
 (export
   alignment-1-allocation
